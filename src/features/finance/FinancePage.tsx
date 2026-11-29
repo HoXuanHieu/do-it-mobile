@@ -5,6 +5,7 @@ import { Screen, Segmented, SwitchRow } from '../../ui/components'
 import { BudgetTab } from './BudgetTab'
 import { CategoriesTab } from './CategoriesTab'
 import { JarsTab } from './JarsTab'
+import { FinanceGate } from './pin'
 import { monthKeyOf, parseMonthKey, useJars, useSetJarMode } from './queries'
 import { TransactionsTab } from './TransactionsTab'
 
@@ -12,6 +13,14 @@ type Tab = 'transactions' | 'budget' | 'jars' | 'categories'
 
 /** Financial Management module (SRS §4.5). Params: tab=transactions|budget|jars|categories, month=yyyy-MM */
 export function FinancePage() {
+  return (
+    <FinanceGate>
+      <FinanceContent />
+    </FinanceGate>
+  )
+}
+
+function FinanceContent() {
   const params = useLocalSearchParams<{ tab?: string; month?: string }>()
   const [currentMonth] = useState(() => monthKeyOf(new Date()))
   const month = parseMonthKey(params.month) ? params.month! : currentMonth
