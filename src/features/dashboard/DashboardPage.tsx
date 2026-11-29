@@ -12,6 +12,7 @@ import { eventsOnDay } from '../calendar/layout'
 import { STATUS_LABEL } from '../calendar/meta'
 import { useEventsInRange } from '../calendar/queries'
 import { ProgressBar } from '../finance/ProgressBar'
+import { FinanceBlur } from '../finance/pin'
 import { monthKeyOf, monthRange, useBudget, useSummary } from '../finance/queries'
 import { activeByUrgency, daysLeft, nextStep, progressOf, useGoals } from '../goals/queries'
 import { ProgressRing } from '../goals/widgets'
@@ -30,8 +31,12 @@ export function DashboardPage() {
       </View>
       {/* FR-DASH-001 */}
       <TodaySchedule day={today} />
-      <FinanceToday day={today} />
-      <MonthBudget day={today} />
+      <FinanceBlur>
+        <FinanceToday day={today} />
+      </FinanceBlur>
+      <FinanceBlur>
+        <MonthBudget day={today} />
+      </FinanceBlur>
       <GoalsToday />
       <Card>
         <H2>{t('Sức khỏe hôm nay')}</H2>
