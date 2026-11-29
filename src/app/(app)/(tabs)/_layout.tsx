@@ -13,6 +13,7 @@ const TABS: { name: string; label: Key; icon: IconName }[] = [
   { name: 'index', label: 'Tổng quan', icon: 'home' },
   { name: 'calendar', label: 'Lịch & Sự kiện', icon: 'calendar' },
   { name: 'health', label: 'Sức khỏe', icon: 'health' },
+  { name: 'training', label: 'Luyện tập', icon: 'training' },
   { name: 'finance', label: 'Tài chính', icon: 'finance' },
   { name: 'goals', label: 'Mục tiêu', icon: 'goals' },
 ]
