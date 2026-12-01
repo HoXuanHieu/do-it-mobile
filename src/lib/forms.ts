@@ -41,6 +41,10 @@ const MESSAGES: Record<string, Key> = {
   'Every category must be one of your expense categories.': 'Danh mục phải là danh mục chi của bạn.',
   'Default categories cannot be deleted.': 'Không thể xóa danh mục mặc định.',
   'End time must be later than start time.': 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+  'PIN is incorrect.': 'Mã PIN không đúng.',
+  'PIN must be exactly 6 digits.': 'Mã PIN gồm đúng 6 chữ số.',
+  'PIN confirmation does not match.': 'Mã PIN xác nhận không khớp.',
+  'Finance PIN is not set.': 'Bạn chưa tạo mã PIN.',
 }
 
 function translate(message: string) {

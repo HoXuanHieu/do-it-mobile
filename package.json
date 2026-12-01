@@ -9,6 +9,7 @@
     "@react-native-community/datetimepicker": "9.2.1",
     "@tanstack/react-query": "^5.108.3",
     "expo": "~58.0.26",
+    "expo-blur": "~58.0.6",
     "expo-constants": "~58.0.16",
     "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
@@ -34,5 +35,6 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit"
   },
-  "private": true
+  "private": true,
+  "license": "UNLICENSED"
 }

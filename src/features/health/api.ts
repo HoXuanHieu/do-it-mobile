@@ -1,4 +1,5 @@
 import { api } from '../../lib/api'
+import type { WorkoutDto } from '../training/api'
 
 export type BodySex = 'Male' | 'Female'
 export type ActivityLevel = 'Sedentary' | 'Light' | 'Moderate' | 'Active' | 'VeryActive'
@@ -108,21 +109,6 @@ export interface DishDto {
   fatG: number | null
 }
 
-export interface WorkoutDto {
-  id: string
-  date: string
-  /** "HH:mm:ss" */
-  time: string | null
-  name: string
-  durationMinutes: number
-  exercises: string | null
-  caloriesBurned: number | null
-  notes: string | null
-  isDone: boolean
-  completedAt: string | null
-}
-export type WorkoutInput = Omit<WorkoutDto, 'id' | 'completedAt'>
-
 const base = (id: string) => `/health/profiles/${id}`
 
 export const healthApi = {
@@ -142,8 +128,6 @@ export const healthApi = {
   removeFood: (id: string, foodId: string) => api<void>(`${base(id)}/foods/${foodId}`, { method: 'DELETE' }),
   dishes: () => api<DishDto[]>('/health/dishes'),
 
+  /** Sessions linked to this profile (written by the training module). */
   workouts: (id: string, from: string, to: string) => api<WorkoutDto[]>(`${base(id)}/workouts?from=${from}&to=${to}`),
-  saveWorkout: (id: string, body: WorkoutInput, workoutId?: string) =>
-    api<WorkoutDto>(`${base(id)}/workouts${workoutId ? `/${workoutId}` : ''}`, { method: workoutId ? 'PUT' : 'POST', json: body }),
-  removeWorkout: (id: string, workoutId: string) => api<void>(`${base(id)}/workouts/${workoutId}`, { method: 'DELETE' }),
 }

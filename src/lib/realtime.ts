@@ -9,6 +9,7 @@ const MODULE_KEYS: Record<string, readonly (readonly string[])[]> = {
   events: [['events']],
   goals: [['goals']],
   health: [['health']],
+  training: [['training'], ['health', 'workouts']], // done sessions feed Health's burned calories
 }
 
 export function useRealtime(enabled: boolean) {

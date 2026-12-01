@@ -21,9 +21,11 @@ function Shell() {
     <>
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: c.surface },
+          headerStyle: { backgroundColor: c.headerBg }, // = Backdrop sky top, so the header blends in
+          headerShadowVisible: false,
           headerTintColor: c.text,
-          contentStyle: { backgroundColor: c.bg },
+          headerTitleStyle: { fontWeight: '700' },
+          contentStyle: { backgroundColor: 'transparent' },
           headerBackTitle: t('Quay lại'),
         }}
       >
@@ -33,6 +35,7 @@ function Shell() {
         <Stack.Screen name="profile" options={{ title: t('Hồ sơ cá nhân') }} />
         <Stack.Screen name="goals/[id]" options={{ title: t('Mục tiêu') }} />
         <Stack.Screen name="health/[id]" options={{ title: t('Sức khỏe') }} />
+        <Stack.Screen name="training/[id]" options={{ title: t('Luyện tập') }} />
       </Stack>
       <MedicationReminderPopup />
     </>
