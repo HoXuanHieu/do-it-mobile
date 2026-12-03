@@ -1,7 +1,7 @@
-// Built-in suggestion content (no public food/exercise database in the MVP, SUP-HE-03).
+// Built-in suggestion content (no public food database in the MVP, SUP-HE-03). Exercises live in features/training.
 // Values are typical estimates per serving, not medical advice (SUP-HE-06).
 import type { Key } from '../../i18n'
-import type { ActivityLevel, BmiCategory, HealthCondition, HealthGoal, HealthProfileDto, MealType, MeasurementDto } from './api'
+import type { BmiCategory, HealthCondition, HealthProfileDto, MealType, MeasurementDto } from './api'
 
 export interface Dish {
   name: Key
@@ -61,97 +61,6 @@ export function suggestMenu(daily: number, conditions: HealthCondition[], dayNum
     const dish = options[(dayNumber + i) % options.length]
     const servings = Math.min(2, Math.max(0.5, Math.round((budget / dish.kcal) * 2) / 2))
     return { meal, dish, servings, kcal: Math.round(dish.kcal * servings) }
-  })
-}
-
-export type Focus = 'cardio' | 'strength' | 'flex'
-
-export interface Exercise {
-  name: Key
-  focus: Focus
-  /** Metabolic equivalent, for the calorie estimate. */
-  met: number
-  /** 1 gentle … 3 hard */
-  level: 1 | 2 | 3
-  dose: Key
-  how: Key
-  avoid: HealthCondition[]
-}
-
-export const EXERCISES: Exercise[] = [
-  { name: 'Đi bộ nhanh', focus: 'cardio', met: 4.3, level: 1, dose: '20–30 phút', how: 'Bước dài, vung tay, thở đều; nói chuyện được nhưng hơi hụt hơi.', avoid: [] },
-  { name: 'Đạp xe', focus: 'cardio', met: 6.8, level: 2, dose: '20–30 phút', how: 'Giữ nhịp đều, chỉnh yên ngang hông để gối không gập quá sâu.', avoid: [] },
-  { name: 'Bơi lội', focus: 'cardio', met: 6, level: 2, dose: '20–30 phút', how: 'Bơi chậm liên tục, nghỉ 1 phút sau mỗi 5 phút.', avoid: [] },
-  { name: 'Chạy bộ', focus: 'cardio', met: 8, level: 3, dose: '20–30 phút', how: 'Khởi động 5 phút, chạy nhẹ chân, tiếp đất bằng giữa bàn chân.', avoid: ['JointPain', 'HeartOrBloodPressure'] },
-  { name: 'Nhảy dây', focus: 'cardio', met: 11, level: 3, dose: '10 × 1 phút', how: 'Nhảy 1 phút, nghỉ 30 giây; bật thấp bằng mũi chân.', avoid: ['JointPain', 'HeartOrBloodPressure'] },
-  { name: 'HIIT', focus: 'cardio', met: 8, level: 3, dose: '8 × 30 giây', how: 'Gắng sức 30 giây (jumping jack, burpee), nghỉ 30 giây.', avoid: ['JointPain', 'BackPain', 'HeartOrBloodPressure'] },
-  { name: 'Squat', focus: 'strength', met: 5, level: 2, dose: '3 × 12', how: 'Chân rộng bằng vai, hạ hông như ngồi ghế, gối không vượt mũi chân.', avoid: ['JointPain'] },
-  { name: 'Hít đất', focus: 'strength', met: 3.8, level: 2, dose: '3 × 10', how: 'Thân thẳng, hạ ngực gần sàn; quỳ gối nếu còn yếu.', avoid: [] },
-  { name: 'Hít đất tựa tường', focus: 'strength', met: 2.5, level: 1, dose: '3 × 15', how: 'Đứng cách tường một sải tay, đẩy người ra vào chậm rãi.', avoid: [] },
-  { name: 'Plank', focus: 'strength', met: 3.8, level: 2, dose: '3 × 30 giây', how: 'Chống khuỷu tay, siết bụng, người thẳng từ đầu tới gót.', avoid: [] },
-  { name: 'Cầu mông', focus: 'strength', met: 3, level: 1, dose: '3 × 15', how: 'Nằm ngửa co gối, đẩy hông lên, siết mông 2 giây rồi hạ.', avoid: [] },
-  { name: 'Gập bụng', focus: 'strength', met: 3.8, level: 2, dose: '3 × 15', how: 'Nâng vai khỏi sàn bằng cơ bụng, không kéo cổ.', avoid: ['BackPain'] },
-  { name: 'Tạ đơn toàn thân', focus: 'strength', met: 5, level: 3, dose: '3 × 10', how: 'Đẩy vai, chèo tạ, gập tay; chọn mức tạ nâng được 10 lần chuẩn.', avoid: ['BackPain', 'HeartOrBloodPressure'] },
-  { name: 'Yoga', focus: 'flex', met: 2.5, level: 1, dose: '20–30 phút', how: 'Chuỗi tư thế cơ bản, thở sâu, không cố quá giới hạn.', avoid: [] },
-  { name: 'Giãn cơ toàn thân', focus: 'flex', met: 2.3, level: 1, dose: '10–15 phút', how: 'Giữ mỗi động tác 20–30 giây: đùi, bắp chân, lưng, vai.', avoid: [] },
-  { name: 'Đi bộ thư giãn', focus: 'flex', met: 3, level: 1, dose: '20 phút', how: 'Đi chậm, thả lỏng vai, hít thở sâu.', avoid: [] },
-]
-
-export const FOCUS_LABEL: Record<Focus, Key> = { cardio: 'Tim mạch', strength: 'Sức mạnh', flex: 'Dẻo dai & phục hồi' }
-
-const DAYS_PER_WEEK: Record<ActivityLevel, number[]> = {
-  // weekday index, Monday = 0
-  Sedentary: [0, 2, 4],
-  Light: [0, 2, 4],
-  Moderate: [0, 1, 3, 5],
-  Active: [0, 1, 2, 4, 5],
-  VeryActive: [0, 1, 2, 4, 5],
-}
-
-const ROTATION: Record<HealthGoal, Focus[]> = {
-  LoseWeight: ['cardio', 'strength', 'cardio', 'strength', 'cardio'],
-  Maintain: ['cardio', 'strength', 'flex', 'cardio', 'strength'],
-  GainWeight: ['strength', 'cardio', 'strength', 'strength', 'flex'],
-  Fitness: ['strength', 'cardio', 'strength', 'cardio', 'flex'],
-}
-
-export interface PlanDay {
-  /** Monday = 0 */
-  weekday: number
-  focus: Focus
-  minutes: number
-  exercises: Exercise[]
-  kcal: number
-}
-
-export interface PlanInput {
-  goal: HealthGoal
-  activityLevel: ActivityLevel
-  conditions: HealthCondition[]
-  age: number
-  bmiCategory: BmiCategory
-  weightKg: number
-}
-
-/** Highest exercise level the body condition allows. */
-export function maxLevel(p: PlanInput): 1 | 2 | 3 {
-  if (p.age >= 60 || p.conditions.includes('HeartOrBloodPressure')) return 1
-  if (p.bmiCategory === 'Obese' || p.activityLevel === 'Sedentary') return 2
-  return 3
-}
-
-/** A week of workouts from the goal (focus rotation), activity level (days, minutes) and body condition (safe exercises). */
-export function suggestWeek(p: PlanInput, weekNumber: number): PlanDay[] {
-  const level = maxLevel(p)
-  const minutes = p.activityLevel === 'Sedentary' ? 30 : p.activityLevel === 'Light' ? 35 : 45
-  return DAYS_PER_WEEK[p.activityLevel].map((weekday, i) => {
-    const focus = ROTATION[p.goal][i]
-    const pool = EXERCISES.filter((e) => e.focus === focus && e.level <= level && !e.avoid.some((c) => p.conditions.includes(c)))
-    // rotate the pool week to week so the plan does not repeat exactly
-    const start = pool.length ? (weekNumber + i) % pool.length : 0
-    const exercises = [...pool.slice(start), ...pool.slice(0, start)].slice(0, focus === 'strength' ? 3 : 2)
-    const met = exercises.length ? exercises.reduce((s, e) => s + e.met, 0) / exercises.length : 3
-    return { weekday, focus, minutes, exercises, kcal: Math.round((met * p.weightKg * minutes) / 60) }
   })
 }
 
