@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Key } from '../../i18n'
-import { trainingApi, type TrainingGoal, type TrainingLevel, type TrainingPlace, type TrainingPlanInput, type WorkoutInput } from './api'
+import { trainingApi, type BodyShape, type MuscleFocus, type TrainingGoal, type TrainingLevel, type TrainingPlace, type TrainingPlanInput, type WorkoutInput } from './api'
 
 export const trainingKeys = {
   all: ['training'] as const,
@@ -49,4 +49,25 @@ export const PLACES: { value: TrainingPlace; label: Key; icon: string }[] = [
   { value: 'Outdoor', label: 'Ngoài trời', icon: '🌳' },
 ]
 
-export const MINUTES = [20, 30, 45, 60]
+/** Label + one-line hint per body shape (which shapes a sex sees: SHAPES_BY_SEX in library.ts). */
+export const SHAPES: Record<BodyShape, { label: Key; hint: Key }> = {
+  Pear: { label: 'Quả lê', hint: 'Hông và đùi to hơn vai' },
+  Apple: { label: 'Quả táo', hint: 'Mỡ tập trung ở bụng, eo lớn' },
+  Hourglass: { label: 'Đồng hồ cát', hint: 'Vai và hông cân đối, eo thon' },
+  InvertedTriangle: { label: 'Tam giác ngược', hint: 'Vai rộng hơn hông' },
+  Rectangle: { label: 'Chữ nhật', hint: 'Vai, eo, hông gần bằng nhau' },
+  Trapezoid: { label: 'Thang ngược', hint: 'Vai rộng, eo gọn, cân đối' },
+  Triangle: { label: 'Tam giác thuận', hint: 'Hông và eo rộng hơn vai' },
+  Oval: { label: 'Quả trứng', hint: 'Bụng tròn, mỡ quanh eo' },
+}
+
+export const MUSCLES: { value: MuscleFocus; label: Key }[] = [
+  { value: 'Chest', label: 'Ngực' },
+  { value: 'Shoulders', label: 'Vai' },
+  { value: 'Arms', label: 'Tay' },
+  { value: 'Abs', label: 'Bụng' },
+  { value: 'Back', label: 'Lưng' },
+  { value: 'Legs', label: 'Chân – Mông' },
+]
+
+export const MINUTES = [15, 20, 30, 45, 60, 75, 90]

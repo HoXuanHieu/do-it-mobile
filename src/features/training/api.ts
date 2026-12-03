@@ -1,9 +1,13 @@
 import { api } from '../../lib/api'
-import type { HealthCondition } from '../health/api'
+import type { BodySex, HealthCondition } from '../health/api'
 
 export type TrainingGoal = 'LoseFat' | 'BuildMuscle' | 'Endurance' | 'Flexibility' | 'General'
+/** Muscle groups to emphasise (empty = all equally). */
+export type MuscleFocus = 'Chest' | 'Shoulders' | 'Arms' | 'Abs' | 'Back' | 'Legs'
 export type TrainingLevel = 'Beginner' | 'Intermediate' | 'Advanced'
 export type TrainingPlace = 'Home' | 'Gym' | 'Outdoor'
+/** Current body shape (per sex, see SHAPES); steers which muscle groups the plan emphasises. */
+export type BodyShape = 'Pear' | 'Apple' | 'Hourglass' | 'InvertedTriangle' | 'Rectangle' | 'Trapezoid' | 'Triangle' | 'Oval'
 
 /** One exercise in a plan day or a session; `key` points at the library (null = the user's own). */
 export interface WorkoutItem {
@@ -29,7 +33,11 @@ export interface TrainingPlanDto {
   id: string
   name: string
   profileId: string | null
-  goal: TrainingGoal
+  goals: TrainingGoal[]
+  /** null for plans made before sex / body shapes existed */
+  sex: BodySex | null
+  shape: BodyShape | null
+  muscleFocus: MuscleFocus[]
   level: TrainingLevel
   place: TrainingPlace
   minutesPerSession: number

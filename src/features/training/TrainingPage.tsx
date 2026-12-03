@@ -24,7 +24,8 @@ const draftFrom = (plan: TrainingPlanDto, day: PlanDay, date: string): SessionSt
   },
 })
 
-const goalOf = (p: TrainingPlanDto) => GOALS.find((g) => g.value === p.goal)!
+const goalIcon = (p: TrainingPlanDto) => GOALS.find((g) => p.goals.includes(g.value))?.icon ?? '🏋️'
+const goalLabel = (p: TrainingPlanDto) => GOALS.filter((g) => p.goals.includes(g.value)).map((g) => t(g.label)).join(', ')
 
 /** Training tab: the user's training plans as cards; a card opens the plan. */
 export function TrainingPage() {
@@ -62,10 +63,10 @@ export function TrainingPage() {
             <Card style={{ gap: 6 }}>
               <RowBetween>
                 <H2 style={{ flex: 1 }}>{p.name}</H2>
-                <Txt style={{ fontSize: 24 }}>{goalOf(p).icon}</Txt>
+                <Txt style={{ fontSize: 24 }}>{goalIcon(p)}</Txt>
               </RowBetween>
               <Muted style={{ fontSize: 13 }}>
-                {t(goalOf(p).label)} · {t(LEVELS.find((l) => l.value === p.level)!.label)} · {t(PLACES.find((x) => x.value === p.place)!.label)}
+                {goalLabel(p)} · {t(LEVELS.find((l) => l.value === p.level)!.label)} · {t(PLACES.find((x) => x.value === p.place)!.label)}
               </Muted>
               <Txt style={{ fontSize: 14 }}>{t('{n} buổi/tuần', { n: p.days.length })} · {p.minutesPerSession} {t('phút')}</Txt>
               <Row style={{ flexWrap: 'wrap', gap: 6 }}>
@@ -109,7 +110,7 @@ export function TrainingPlanPage() {
     <Screen>
       <Stack.Screen options={{ title: plan.name }} />
       <Muted style={{ fontSize: 13 }}>
-        {goalOf(plan).icon} {t(goalOf(plan).label)} · {t(LEVELS.find((l) => l.value === plan.level)!.label)} · {t(PLACES.find((p) => p.value === plan.place)!.label)} ·{' '}
+        {goalIcon(plan)} {goalLabel(plan)} · {t(LEVELS.find((l) => l.value === plan.level)!.label)} · {t(PLACES.find((p) => p.value === plan.place)!.label)} ·{' '}
         {t('{n} buổi/tuần', { n: plan.days.length })} · {plan.minutesPerSession} {t('phút')}
       </Muted>
       {linked
