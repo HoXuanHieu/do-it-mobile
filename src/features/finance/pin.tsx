@@ -14,12 +14,13 @@ import { useAuth } from '../auth/AuthContext'
 /*
  * Finance PIN lock (in memory only: restarting the app asks again). Mirrors the web version.
  * - Leaving every finance screen for more than IDLE_MS locks it (tabs stay mounted, so this tracks focus).
- * - The app going to background / inactive (switching app) locks it at once.
+ * - The app going to background / inactive (switching app) for more than IDLE_MS locks it on return.
  */
 const IDLE_MS = 5 * 60_000
 let unlockedFor: string | null = null // user id, so another account never inherits the unlock
 let focused = 0
 let leftAt = 0
+let awayAt = 0
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((f) => f())
 const subscribe = (f: () => void) => (listeners.add(f), () => listeners.delete(f))
@@ -29,7 +30,14 @@ function lockFinance() {
   unlockedFor = null
   emit()
 }
-AppState.addEventListener('change', (s) => s !== 'active' && lockFinance())
+AppState.addEventListener('change', (s) => {
+  if (s !== 'active') {
+    awayAt ||= Date.now()
+    return
+  }
+  if (awayAt && Date.now() - awayAt > IDLE_MS) lockFinance()
+  awayAt = 0
+})
 
 /** True while the current user has unlocked finance. Each focused caller counts as a "finance screen" for the idle timer. */
 export function useFinanceUnlocked() {
