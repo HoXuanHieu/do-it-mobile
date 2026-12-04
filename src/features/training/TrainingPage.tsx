@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native'
 import { locale, t } from '../../i18n'
 import { addDays, startOfWeek, toDateKey, weekdayName } from '../../lib/dates'
 import {
-  Bar, Button, Card, ConfirmDialog, ErrorText, H2, LinkText, Loading, Muted, Row, RowBetween, Screen, Txt,
+  Bar, Button, Card, ConfirmDialog, ErrorText, H2, LinkText, Loading, Muted, Row, RowBetween, Screen, Select, Txt,
 } from '../../ui/components'
 import { useColors } from '../../ui/theme'
 import { Disclaimer } from '../health/HealthPage'
@@ -13,9 +13,9 @@ import { useHealthProfiles } from '../health/queries'
 import type { PlanDay, TrainingPlanDto, WorkoutDto } from './api'
 import { doseLabel, sumKcal } from './library'
 import { PlanWizard } from './PlanWizard'
-import { GOALS, LEVELS, PLACES, usePlans, useRemovePlan, useRemoveSession, useSaveSession, useSessions } from './queries'
+import { GOALS, LEVELS, PLACES, usePlans, useRemovePlan, useRemoveSession, useSaveSession, useSessions, useShiftDay } from './queries'
 import { SessionDialog, type SessionState } from './SessionDialog'
-import { dayLabel, DEFAULT_KG } from './ui'
+import { dayLabel, DEFAULT_KG, planWeek } from './ui'
 
 const draftFrom = (plan: TrainingPlanDto, day: PlanDay, date: string): SessionState => ({
   draft: {
@@ -57,6 +57,7 @@ export function TrainingPage() {
 
       {plans.map((p) => {
         const done = week.filter((w) => w.planId === p.id && w.isDone).length
+        const total = p.days.length - planWeek(p, monday).filter((x) => x.away && !x.away.to).length
         const profile = profiles.find((x) => x.id === p.profileId)
         return (
           <Pressable key={p.id} accessibilityRole="link" onPress={() => router.push(`/training/${p.id}`)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
@@ -76,9 +77,9 @@ export function TrainingPage() {
                   </Txt>
                 ))}
               </Row>
-              <Bar percent={(done / p.days.length) * 100} />
+              <Bar percent={total ? Math.min(100, (done / total) * 100) : 100} />
               <Muted style={{ fontSize: 12 }}>
-                {t('Tuần này: {done}/{total} buổi', { done, total: p.days.length })}{profile ? ` · 🩺 ${profile.name}` : ''}
+                {t('Tuần này: {done}/{total} buổi', { done, total })}{profile ? ` · 🩺 ${profile.name}` : ''}
               </Muted>
             </Card>
           </Pressable>
@@ -149,6 +150,9 @@ function WeekView({ plan, plans, kg }: { plan: TrainingPlanDto; plans: TrainingP
   const { data: sessions = [], isPending } = useSessions(toDateKey(monday), toDateKey(addDays(monday, 6)))
   const save = useSaveSession()
   const remove = useRemoveSession()
+  const shift = useShiftDay()
+  const week = planWeek(plan, monday)
+  const move = (date: string, to: string | null) => shift.mutate({ id: plan.id, date, to })
   const [dialog, setDialog] = useState<SessionState | null>(null)
   const [deleting, setDeleting] = useState<WorkoutDto | null>(null)
   const [todayKey] = useState(() => toDateKey(new Date()))
@@ -184,14 +188,16 @@ function WeekView({ plan, plans, kg }: { plan: TrainingPlanDto; plans: TrainingP
       </Card>
 
       {isPending && <Loading />}
-      {save.isError && <ErrorText>{t('Không lưu được, vui lòng thử lại.')}</ErrorText>}
+      {(save.isError || shift.isError) && <ErrorText>{t('Không lưu được, vui lòng thử lại.')}</ErrorText>}
 
       {Array.from({ length: 7 }, (_, i) => {
         const d = addDays(monday, i)
         const key = toDateKey(d)
         const daySessions = sessions.filter((s) => s.date === key)
-        const planDay = plan?.days.find((x) => x.weekday === i)
-        const suggest = plan && planDay && !daySessions.some((s) => s.planId === plan.id)
+        const { held, away } = week[i]
+        const planDay = held?.day
+        const suggest = planDay && !daySessions.some((s) => s.planId === plan.id)
+        const undo = (from: string) => <LinkText style={{ fontSize: 13 }} onPress={() => !shift.isPending && move(from, from)}>{t('Hoàn tác')}</LinkText>
         return (
           <Card key={key} style={[{ gap: 8, padding: 12 }, key === todayKey && { borderColor: c.primary, borderWidth: 2 }]}>
             <RowBetween>
@@ -210,9 +216,21 @@ function WeekView({ plan, plans, kg }: { plan: TrainingPlanDto; plans: TrainingP
               </View>
             ))}
 
+            {away && (
+              <Muted style={{ fontSize: 13 }}>
+                {away.to
+                  ? t('{title} dời sang {day}', { title: away.day.title, day: weekdayName(addDays(monday, week.findIndex((x) => x.key === away.to)), 'long') })
+                  : t('Đã hủy buổi {title}', { title: away.day.title })}{' '}
+                {undo(away.from)}
+              </Muted>
+            )}
+
             {suggest && (
               <View style={{ gap: 4, padding: 8, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: c.primary }}>
-                <Muted style={{ fontSize: 12 }}>{key < todayKey ? t('Chưa ghi lại') : t('Theo kế hoạch')}</Muted>
+                <Muted style={{ fontSize: 12 }}>
+                  {held.from !== key ? <>{t('Dời từ {day}', { day: dayLabel(planDay.weekday) })} {undo(held.from)}</>
+                    : key < todayKey ? t('Chưa ghi lại') : t('Theo kế hoạch')}
+                </Muted>
                 <Txt style={{ fontWeight: '700' }}>{planDay.title}</Txt>
                 <Muted style={{ fontSize: 13 }}>{t('{n} bài', { n: planDay.items.length })} · ~{sumKcal(planDay.items, kg)} kcal</Muted>
                 {planDay.items.map((x, j) => (
@@ -220,9 +238,17 @@ function WeekView({ plan, plans, kg }: { plan: TrainingPlanDto; plans: TrainingP
                 ))}
                 <Button small title={key < todayKey ? t('Ghi lại buổi tập') : t('▶ Bắt đầu tập')} onPress={() => setDialog(draftFrom(plan, planDay, key))}
                   style={{ alignSelf: 'flex-start' }} />
+                <Select<string>
+                  value={null}
+                  label={t('Dời sang ngày khác')}
+                  placeholder={t('Dời sang…')}
+                  options={week.flatMap((x, j) => x.held ? [] : [{ value: x.key, label: weekdayName(addDays(monday, j), 'long') }])}
+                  onChange={(to) => !shift.isPending && move(held.from, to)}
+                />
+                <Txt style={{ color: c.danger, fontSize: 13, fontWeight: '600' }} onPress={() => !shift.isPending && move(held.from, null)}>{t('Hủy buổi')}</Txt>
               </View>
             )}
-            {!daySessions.length && !suggest && <Muted style={{ fontSize: 13 }}>{key < todayKey ? '—' : t('Nghỉ ngơi')}</Muted>}
+            {!daySessions.length && !suggest && !away && <Muted style={{ fontSize: 13 }}>{key < todayKey ? '—' : t('Nghỉ ngơi')}</Muted>}
           </Card>
         )
       })}

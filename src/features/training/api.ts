@@ -29,6 +29,12 @@ export interface PlanDay {
   items: WorkoutItem[]
 }
 
+/** One-off change to the plan day on `date`: moved to `to` (same week) or cancelled (null). */
+export interface PlanShift {
+  date: string
+  to: string | null
+}
+
 export interface TrainingPlanDto {
   id: string
   name: string
@@ -44,11 +50,12 @@ export interface TrainingPlanDto {
   conditions: HealthCondition[]
   weightKg: number | null
   days: PlanDay[]
+  shifts: PlanShift[]
   notes: string | null
   createdAt: string
   updatedAt: string
 }
-export type TrainingPlanInput = Omit<TrainingPlanDto, 'id' | 'createdAt' | 'updatedAt'>
+export type TrainingPlanInput = Omit<TrainingPlanDto, 'id' | 'shifts' | 'createdAt' | 'updatedAt'>
 
 export interface WorkoutDto {
   id: string
@@ -73,6 +80,8 @@ export const trainingApi = {
   plans: () => api<TrainingPlanDto[]>('/training/plans'),
   savePlan: (body: TrainingPlanInput, id?: string) =>
     api<TrainingPlanDto>(`/training/plans${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', json: body }),
+  /** to = null cancels the day, to = date undoes the change. */
+  shiftDay: (id: string, body: PlanShift) => api<TrainingPlanDto>(`/training/plans/${id}/shifts`, { method: 'PUT', json: body }),
   removePlan: (id: string) => api<void>(`/training/plans/${id}`, { method: 'DELETE' }),
 
   sessions: (from: string, to: string) => api<WorkoutDto[]>(`/training/sessions?from=${from}&to=${to}`),

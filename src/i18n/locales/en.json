@@ -936,5 +936,12 @@
   "Tam giác thuận": "Triangle",
   "Hông và eo rộng hơn vai": "Hips and waist wider than shoulders",
   "Quả trứng": "Oval",
-  "Bụng tròn, mỡ quanh eo": "Round belly, weight around the waist"
+  "Bụng tròn, mỡ quanh eo": "Round belly, weight around the waist",
+  "Hoàn tác": "Undo",
+  "{title} dời sang {day}": "{title} moved to {day}",
+  "Đã hủy buổi {title}": "{title} cancelled",
+  "Dời từ {day}": "Moved from {day}",
+  "Dời sang ngày khác": "Move to another day",
+  "Dời sang…": "Move to…",
+  "Hủy buổi": "Cancel session"
 }

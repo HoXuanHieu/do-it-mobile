@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Key } from '../../i18n'
-import { trainingApi, type BodyShape, type MuscleFocus, type TrainingGoal, type TrainingLevel, type TrainingPlace, type TrainingPlanInput, type WorkoutInput } from './api'
+import { trainingApi, type BodyShape, type MuscleFocus, type PlanShift, type TrainingGoal, type TrainingLevel, type TrainingPlace, type TrainingPlanInput, type WorkoutInput } from './api'
 
 export const trainingKeys = {
   all: ['training'] as const,
@@ -25,6 +25,7 @@ function useWrite<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) {
 }
 
 export const useSavePlan = () => useWrite(({ body, id }: { body: TrainingPlanInput; id?: string }) => trainingApi.savePlan(body, id))
+export const useShiftDay = () => useWrite(({ id, ...body }: PlanShift & { id: string }) => trainingApi.shiftDay(id, body))
 export const useRemovePlan = () => useWrite((id: string) => trainingApi.removePlan(id))
 export const useSaveSession = () => useWrite(({ body, id }: { body: WorkoutInput; id?: string }) => trainingApi.saveSession(body, id))
 export const useRemoveSession = () => useWrite((id: string) => trainingApi.removeSession(id))
