@@ -11,7 +11,6 @@ import {
   type HealthProfileInput,
   type MealType,
   type MeasurementInput,
-  type WorkoutInput,
 } from './api'
 
 export const healthKeys = {
@@ -68,8 +67,8 @@ export const useDishes = () => useQuery({ queryKey: healthKeys.dishes, queryFn: 
 export const useWorkouts = (id: string, from: string, to: string) =>
   useQuery({ queryKey: healthKeys.workouts(id, from, to), queryFn: () => healthApi.workouts(id, from, to) })
 
-/** Diary and workout writes: refetch the ranges of that profile (day, week and history views overlap). */
-function useEntryWrite<TArgs>(kind: 'foods' | 'workouts', fn: (args: TArgs) => Promise<unknown>) {
+/** Diary writes: refetch the ranges of that profile (day, week and history views overlap). */
+function useEntryWrite<TArgs>(kind: 'foods', fn: (args: TArgs) => Promise<unknown>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
@@ -80,10 +79,6 @@ function useEntryWrite<TArgs>(kind: 'foods' | 'workouts', fn: (args: TArgs) => P
 export const useSaveFood = (profileId: string) =>
   useEntryWrite('foods', ({ body, id }: { body: FoodEntryInput; id?: string }) => healthApi.saveFood(profileId, body, id))
 export const useRemoveFood = (profileId: string) => useEntryWrite('foods', (id: string) => healthApi.removeFood(profileId, id))
-export const useSaveWorkout = (profileId: string) =>
-  useEntryWrite('workouts', ({ body, id }: { body: WorkoutInput; id?: string }) => healthApi.saveWorkout(profileId, body, id))
-export const useRemoveWorkout = (profileId: string) =>
-  useEntryWrite('workouts', (id: string) => healthApi.removeWorkout(profileId, id))
 
 /** Same request with only the check-in interval changed (the progress tab edits just that). */
 export const withCheckIn = (p: HealthProfileDto, days: number | null): HealthProfileInput => ({

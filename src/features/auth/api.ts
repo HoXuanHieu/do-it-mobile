@@ -12,4 +12,8 @@ export const authApi = {
   forgotPassword: (email: string) => api<void>('/auth/forgot-password', { method: 'POST', json: { email } }),
   resetPassword: (body: { userId: string; token: string; newPassword: string; confirmPassword: string }) =>
     api<void>('/auth/reset-password', { method: 'POST', json: body }),
+  financePinStatus: () => api<{ hasPin: boolean; locked: boolean }>('/auth/finance-pin'),
+  setFinancePin: (body: { password: string; pin: string; confirmPin: string }) =>
+    api<void>('/auth/finance-pin', { method: 'PUT', json: body }),
+  verifyFinancePin: (pin: string) => api<void>('/auth/finance-pin/verify', { method: 'POST', json: { pin } }),
 }
