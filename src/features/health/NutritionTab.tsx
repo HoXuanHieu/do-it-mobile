@@ -4,14 +4,15 @@ import { t, tx } from '../../i18n'
 import { addDays, DAY_MS, parseDateKey, toDateKey, weekdayName } from '../../lib/dates'
 import { applyServerErrors } from '../../lib/forms'
 import {
-  Bar, Button, Card, ConfirmDialog, DateInput, ErrorText, Field, H2, IconButton, Input, LinkText, Loading, Muted, Row, RowBetween, Select, Sheet, SheetActions, Txt,
+  Bar, Button, Card, ConfirmDialog, ErrorText, Field, H2, IconButton, Input, LinkText, Loading, Muted, Row, RowBetween, Select, Sheet, SheetActions, Txt,
 } from '../../ui/components'
+import { DateInput } from '../../ui/DatePicker'
 import { useColors, type Colors } from '../../ui/theme'
 import { usePreferences } from '../account/queries'
 import type { FoodEntryDto, FoodEntryInput, HealthProfileDto, MealType } from './api'
 import { suggestMenu } from './catalog'
 import { Checkbox, Chip, Macro, MacroRow, Tag } from './parts'
-import { MEALS, num, parseNum, useDishes, useFoods, useRemoveFood, useSaveFood } from './queries'
+import { MEALS, num, parseNum, useDishes, useFoods, useRemoveFood, useSaveFood, useWorkouts } from './queries'
 
 const sum = (list: FoodEntryDto[], f: (e: FoodEntryDto) => number | null) => list.reduce((s, e) => s + (f(e) ?? 0), 0)
 
@@ -44,6 +45,8 @@ export function NutritionTab({ p }: { p: HealthProfileDto }) {
   const eaten = entries.filter((e) => !e.isPlanned)
   const planned = entries.filter((e) => e.isPlanned)
   const kcal = sum(eaten, (e) => e.calories)
+  const { data: workouts = [] } = useWorkouts(p.id, day, day)
+  const burned = workouts.filter((w) => w.isDone).reduce((s, w) => s + (w.caloriesBurned ?? 0), 0)
   const v = verdict(kcal, target)
   const menu = suggestMenu(target, p.conditions, Math.round(date.getTime() / DAY_MS), MEALS)
 
@@ -90,6 +93,7 @@ export function NutritionTab({ p }: { p: HealthProfileDto }) {
           <Macro label={`🥑 ${t('Chất béo')}`} value={`${num(sum(eaten, (e) => e.fatG), 0)}/${p.assessment.fatG} g`} />
         </MacroRow>
         {planned.length > 0 && <Muted>🗓 {t('Đã lên kế hoạch thêm {kcal} kcal', { kcal: sum(planned, (e) => e.calories) })}</Muted>}
+        {burned > 0 && <Muted>🔥 {t('Tiêu hao khi tập')} {burned} kcal · {t('Ròng')} {kcal - burned} kcal</Muted>}
       </Card>
 
       <Card>

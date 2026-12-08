@@ -6,8 +6,9 @@ import { locale, t, tx, type Key } from '../../i18n'
 import { DAY_MS, formatDate, parseDateKey, startOfDay, toDateKey } from '../../lib/dates'
 import { applyServerErrors } from '../../lib/forms'
 import {
-  Button, Card, ConfirmDialog, DateInput, ErrorText, Field, H2, IconButton, Input, Loading, Muted, Row, RowBetween, Screen, Segmented, Txt,
+  Button, Card, ConfirmDialog, ErrorText, Field, H2, IconButton, Input, Loading, Muted, Row, RowBetween, Screen, Segmented, Txt,
 } from '../../ui/components'
+import { DateInput } from '../../ui/DatePicker'
 import { useColors } from '../../ui/theme'
 import { usePreferences } from '../account/queries'
 import type { HealthProfileDto, MeasurementDto } from './api'
@@ -19,14 +20,14 @@ import {
   ACTIVITY, CONDITIONS, GOALS, labelOf, num, parseNum, SEXES,
   useAddMeasurement, useDeleteProfile, useHealthProfiles, useMeasurements, useRemoveMeasurement, useUpdateProfile, withCheckIn,
 } from './queries'
-import { WorkoutTab } from './WorkoutTab'
+import { ActivityTab } from './ActivityTab'
 import { bodyStats, FAT_LEVEL_LABEL } from './catalog'
 
-type Tab = 'overview' | 'nutrition' | 'workouts' | 'progress'
+type Tab = 'overview' | 'nutrition' | 'activity' | 'progress'
 const TABS: { value: Tab; label: Key }[] = [
   { value: 'overview', label: 'Đánh giá' },
   { value: 'nutrition', label: 'Chế độ ăn' },
-  { value: 'workouts', label: 'Tập luyện' },
+  { value: 'activity', label: 'Vận động & calo' },
   { value: 'progress', label: 'Theo dõi chỉ số' },
 ]
 
@@ -42,7 +43,7 @@ function checkInDue(p: HealthProfileDto) {
   return !!p.checkInEveryDays && days != null && days >= p.checkInEveryDays
 }
 
-/** /health/[id]?tab=overview|nutrition|workouts|progress */
+/** /health/[id]?tab=overview|nutrition|activity|progress */
 export function HealthProfilePage() {
   const params = useLocalSearchParams<{ id: string; tab?: string }>()
   const { data: profiles, isPending, isError } = useHealthProfiles()
@@ -82,7 +83,7 @@ export function HealthProfilePage() {
 
       {tab === 'overview' && <OverviewTab p={p} />}
       {tab === 'nutrition' && <NutritionTab p={p} />}
-      {tab === 'workouts' && <WorkoutTab p={p} />}
+      {tab === 'activity' && <ActivityTab p={p} />}
       {tab === 'progress' && <ProgressTab p={p} />}
 
       <Disclaimer />
