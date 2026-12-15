@@ -11,6 +11,7 @@ export const financeKeys = {
   summary: (from: string, to: string) => ['finance', 'summary', from, to] as const,
   budget: (month: string) => ['finance', 'budget', month] as const,
   jars: (month: string) => ['finance', 'jars', month] as const,
+  expenses: (month: string) => ['finance', 'expenses', month] as const,
 }
 
 // ---------- Month helpers ("yyyy-MM") ----------
