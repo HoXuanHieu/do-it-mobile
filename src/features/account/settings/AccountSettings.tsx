@@ -1,9 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { View } from 'react-native'
+import { Linking, Platform, View } from 'react-native'
+import * as Notifications from 'expo-notifications'
 import { t } from '../../../i18n'
 import { applyServerErrors, PASSWORD_HINT } from '../../../lib/forms'
+import { requestDeviceNotifications } from '../../../lib/realtime'
 import { Button, Card, ErrorText, Field, H2, Muted, Notice, PasswordInput, Select, Sheet, SheetActions, SwitchRow, Txt } from '../../../ui/components'
 import { useAuth } from '../../auth/AuthContext'
 import { changePasswordSchema, type ChangePasswordForm } from '../../auth/schemas'
@@ -45,6 +47,7 @@ export function AccountSettings() {
                 name="emailNotifications"
                 render={({ field }) => <SwitchRow label={t('Thông báo qua email')} value={field.value} onChange={field.onChange} />}
               />
+              <DeviceNotificationsRow />
               <Muted style={{ fontSize: 12 }}>{t('Thông báo bảo mật (đổi mật khẩu…) luôn được gửi.')}</Muted>
             </View>
           </>
@@ -53,6 +56,29 @@ export function AccountSettings() {
       <ChangePasswordCard />
       <FinancePinCard />
     </>
+  )
+}
+
+/** OS permission for phone notifications (per device, not a saved preference). */
+function DeviceNotificationsRow() {
+  const [perm, setPerm] = useState<Notifications.NotificationPermissionsStatus>()
+  useEffect(() => {
+    if (Platform.OS !== 'web') void Notifications.getPermissionsAsync().then(setPerm)
+  }, [])
+  if (!perm) return null
+  // Once the OS stops asking, the only way back is the phone's settings for this app.
+  const enable = async () => {
+    if (!perm.canAskAgain) return Linking.openSettings()
+    await requestDeviceNotifications()
+    setPerm(await Notifications.getPermissionsAsync())
+  }
+  return perm.granted ? (
+    <Muted>{t('Thông báo trên thiết bị')}: {t('Đã bật')}</Muted>
+  ) : (
+    <View style={{ gap: 4 }}>
+      {!perm.canAskAgain && <Muted style={{ fontSize: 12 }}>{t('Đã bị chặn, hãy cho phép trong cài đặt điện thoại')}</Muted>}
+      <Button title={`${t('Bật')}: ${t('Thông báo trên thiết bị')}`} onPress={() => void enable()} />
+    </View>
   )
 }
 
