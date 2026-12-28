@@ -15,7 +15,7 @@ import { ProgressBar } from '../finance/ProgressBar'
 import { FinanceBlur } from '../finance/pin'
 import { monthKeyOf, monthRange, useBudget, useSummary } from '../finance/queries'
 import { activeByUrgency, daysLeft, nextStep, progressOf, useGoals } from '../goals/queries'
-import { ProgressRing } from '../goals/widgets'
+import { CheckInButton, PERIOD_COLOR, ProgressRing } from '../goals/widgets'
 
 export function DashboardPage() {
   const { user } = useAuth()
@@ -179,6 +179,9 @@ function GoalsToday() {
                 </Muted>
               </View>
             </Row>
+            <View style={{ paddingLeft: 52, paddingTop: 6 }}>
+              <CheckInButton goal={g} color={PERIOD_COLOR[g.period]} />
+            </View>
           </Pressable>
         )
       })}
