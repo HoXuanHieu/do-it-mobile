@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { router } from 'expo-router'
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { locale, t, type Key } from '../../i18n'
@@ -7,6 +6,7 @@ import { useColors } from '../../ui/theme'
 import { Button, Card, ErrorText, Icon, IconButton, Loading, Muted, Row, RowBetween, Screen, SwitchRow, Txt } from '../../ui/components'
 import { notificationsApi, type NotificationDto, type NotificationType } from './api'
 import { notificationKeys } from './queries'
+import { openLink } from './openLink'
 
 const PAGE_SIZE = 20
 
@@ -34,17 +34,6 @@ function relativeTime(iso: string, now: number) {
   if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), 'hour')
   if (abs < 86400 * 7) return rtf.format(Math.round(diffSec / 86400), 'day')
   return new Date(iso).toLocaleDateString(locale())
-}
-
-/** Web route link (e.g. "/finance?tab=budget&month=2026-11") → expo-router push with the same path/params. */
-function openLink(link: string) {
-  const [pathname, query = ''] = link.split('?')
-  const params: Record<string, string> = {}
-  for (const pair of query.split('&').filter(Boolean)) {
-    const [k, v = ''] = pair.split('=')
-    params[decodeURIComponent(k)] = decodeURIComponent(v.replace(/\+/g, ' '))
-  }
-  router.push({ pathname, params } as never)
 }
 
 /** FR-SH-003: notification inbox. */
