@@ -3,13 +3,30 @@ import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { t } from '../../i18n'
 import { formatDate, parseDateKey } from '../../lib/dates'
+import { DateInput } from '../../ui/DatePicker'
 import { Button, Card, ConfirmDialog, ErrorText, H2, Input, LinkText, Loading, Muted, Row, RowBetween, Screen, Txt } from '../../ui/components'
 import { useColors } from '../../ui/theme'
 import { usePreferences } from '../account/queries'
 import type { GoalDto, GoalStepDto } from './api'
 import { GoalFormDialog } from './GoalFormDialog'
-import { nextStep, PERIODS, progressOf, useDeleteGoal, useGoals, useSetGoalStatus, useUpdateStep } from './queries'
-import { DueBadge, PERIOD_COLOR, ProgressRing } from './widgets'
+import {
+  checkInOn,
+  forecastOf,
+  formatValue,
+  nextStep,
+  PERIODS,
+  progressOf,
+  streakOf,
+  todayKey,
+  TYPES,
+  useCheckIn,
+  useDeleteGoal,
+  useGoals,
+  useRemoveCheckIn,
+  useSetGoalStatus,
+  useUpdateStep,
+} from './queries'
+import { CheckInButton, CheckInHeatmap, DueBadge, GoalBadges, goalMeasure, PERIOD_COLOR, ProgressRing, TargetChart } from './widgets'
 
 /** /goals/[id]: one goal with its details, plan and steps. */
 export function GoalDetailPage() {
@@ -36,9 +53,10 @@ export function GoalDetailPage() {
     )
 
   const period = PERIODS.find((p) => p.value === goal.period)!
+  const type = TYPES.find((x) => x.value === goal.type)!
   const color = PERIOD_COLOR[goal.period]
   const done = goal.steps.filter((s) => s.isDone).length
-  const allDone = goal.steps.length > 0 && done === goal.steps.length
+  const allDone = progressOf(goal) === 100
   const next = nextStep(goal)
   const busy = setStatus.isPending
 
@@ -51,15 +69,18 @@ export function GoalDetailPage() {
           <ProgressRing percent={progressOf(goal)} size={88} color="#fff" />
           <View style={{ flex: 1, gap: 6 }}>
             <Text style={{ color: '#fff', opacity: 0.85, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' }}>
-              {period.icon} {t(period.label)} · {fmt(goal.startDate)} → {fmt(goal.dueDate)}
+              {type.icon} {t(type.label)} · {period.icon} {t(period.label)} · {fmt(goal.startDate)} → {fmt(goal.dueDate)}
             </Text>
             <Text accessibilityRole="header" style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>{goal.title}</Text>
+            {goal.why && <Text style={{ color: '#fff', fontStyle: 'italic', opacity: 0.95 }}>💡 {goal.why}</Text>}
             <DueBadge goal={goal} />
+            <GoalBadges goal={goal} />
             {goal.reminderTime && goal.status === 'Active' && (
               <Text style={{ color: '#fff', fontSize: 12 }}>🔔 {t('Nhắc lúc {time} mỗi ngày', { time: goal.reminderTime.slice(0, 5) })}</Text>
             )}
           </View>
         </Row>
+        <CheckInButton goal={goal} color={color} light />
         <Row style={{ flexWrap: 'wrap' }}>
           {goal.status === 'Active' ? (
             <>
@@ -76,11 +97,13 @@ export function GoalDetailPage() {
 
       {allDone && goal.status === 'Active' && (
         <View accessibilityRole="alert" style={{ backgroundColor: c.successBg, borderRadius: 12, padding: 14, gap: 10 }}>
-          <Txt>🎉 {t('Tuyệt vời! Bạn đã hoàn thành mọi chặng.')}</Txt>
+          <Txt>🎉 {goal.type === 'Milestone' ? t('Tuyệt vời! Bạn đã hoàn thành mọi chặng.') : t('Tuyệt vời! Bạn đã chạm đích.')}</Txt>
           <Button title={t('Đánh dấu hoàn thành')} disabled={busy} onPress={() => setStatus.mutate({ id: goal.id, status: 'Completed' })} />
         </View>
       )}
       {(toggle.isError || setStatus.isError) && <ErrorText>{t('Không lưu được, vui lòng thử lại.')}</ErrorText>}
+
+      <TrackingCard goal={goal} color={color} fmt={fmt} dateFormat={dateFormat} />
 
       <Card>
         <H2>🎯 {t('Cần đạt được')}</H2>
@@ -96,7 +119,9 @@ export function GoalDetailPage() {
           <H2>✅ {t('Các chặng')}</H2>
           {goal.steps.length > 0 && <Muted style={{ fontSize: 12 }}>{t('{done}/{total} chặng', { done, total: goal.steps.length })}</Muted>}
         </RowBetween>
-        {goal.steps.length === 0 && <Muted>{t('Chưa có chặng nào. Bấm “Sửa” để chia nhỏ mục tiêu.')}</Muted>}
+        {goal.steps.length === 0 && (
+          <Muted>{goal.type === 'Milestone' ? t('Chưa có chặng nào. Bấm “Sửa” để chia nhỏ mục tiêu.') : t('Không bắt buộc: thêm chặng nếu muốn chia nhỏ mục tiêu.')}</Muted>
+        )}
         {goal.steps.map((s) => (
           <StepItem key={s.id} goal={goal} step={s} isNext={s === next} due={s.dueDate && fmt(s.dueDate)} color={color} />
         ))}
@@ -112,6 +137,103 @@ export function GoalDetailPage() {
         onConfirm={() => remove.mutate(goal.id, { onSuccess: () => { setConfirm(false); router.back() } })}
       />
     </Screen>
+  )
+}
+
+/** Check-in history: chart (target goals), heatmap, back-filling a day, and the latest entries. */
+function TrackingCard({ goal, color, fmt, dateFormat }: { goal: GoalDto; color: string; fmt: (key: string) => string; dateFormat?: string }) {
+  const c = useColors()
+  const remove = useRemoveCheckIn()
+  const forecast = forecastOf(goal)
+  const late = forecast && forecast > parseDateKey(goal.dueDate)!
+  const streak = streakOf(goal)
+  const measure = goalMeasure(goal)
+  const recent = goal.checkIns.slice(-10).reverse()
+  return (
+    <Card>
+      <RowBetween style={{ flexWrap: 'wrap' }}>
+        <H2>📊 {t('Theo dõi')}</H2>
+        <Muted style={{ fontSize: 12 }}>
+          {t('{n} ngày đã check-in', { n: goal.checkIns.length })}
+          {streak > 0 && ` · 🔥 ${t('chuỗi {n} ngày', { n: streak })}`}
+        </Muted>
+      </RowBetween>
+      {measure && <Muted>{measure}</Muted>}
+      {goal.type === 'Target' && <TargetChart goal={goal} color={color} />}
+      {forecast && (
+        <View style={{ borderRadius: 8, padding: 10, backgroundColor: late ? c.border : c.successBg }}>
+          <Txt style={{ color: late ? c.warn : c.success, fontSize: 14 }}>
+            {late
+              ? t('Với tốc độ hiện tại, bạn sẽ đạt đích vào {date}, trễ hạn. Hãy tăng tốc một chút!', { date: formatDate(forecast, dateFormat) })
+              : t('Với tốc độ hiện tại, bạn sẽ đạt đích vào {date}.', { date: formatDate(forecast, dateFormat) })}
+          </Txt>
+        </View>
+      )}
+      <CheckInHeatmap goal={goal} color={color} />
+      {goal.status === 'Active' && <CheckInForm goal={goal} dateFormat={dateFormat} />}
+      {recent.map((x) => (
+        <Row key={x.date} style={{ gap: 10, paddingVertical: 4 }}>
+          <Txt style={{ fontWeight: '700', fontSize: 14 }}>{fmt(x.date)}</Txt>
+          {x.value != null && (
+            <Text style={{ color, fontWeight: '700' }}>
+              {goal.isCumulative ? '+' : ''}
+              {formatValue(x.value)} {goal.unit}
+            </Text>
+          )}
+          <Muted style={{ flex: 1, fontSize: 14 }}>{x.note}</Muted>
+          {goal.status === 'Active' && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Xóa check-in ngày {date}', { date: fmt(x.date) })}
+              disabled={remove.isPending}
+              onPress={() => remove.mutate({ id: goal.id, date: x.date })}
+              hitSlop={10}
+            >
+              <Text style={{ color: c.muted, fontSize: 18 }}>×</Text>
+            </Pressable>
+          )}
+        </Row>
+      ))}
+    </Card>
+  )
+}
+
+/** Check in any day from the start until today, with a value (target goals) and a note. */
+function CheckInForm({ goal, dateFormat }: { goal: GoalDto; dateFormat?: string }) {
+  const check = useCheckIn()
+  const [date, setDate] = useState(todayKey)
+  const [value, setValue] = useState('')
+  const [note, setNote] = useState('')
+  const n = Number(value.replace(',', '.'))
+  const needsValue = goal.type === 'Target'
+  const valid = !!date && (!needsValue || (value.trim() !== '' && Number.isFinite(n)))
+  const save = () =>
+    valid &&
+    check.mutate(
+      { id: goal.id, date, value: needsValue ? n : null, note: note.trim() || null },
+      { onSuccess: () => { setValue(''); setNote('') } },
+    )
+  return (
+    <View style={{ gap: 8 }}>
+      <Row style={{ gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <DateInput value={date} onChange={setDate} pattern={dateFormat} minimumDate={parseDateKey(goal.startDate)!} maximumDate={new Date()} />
+        </View>
+        {needsValue && (
+          <Input
+            keyboardType="decimal-pad"
+            accessibilityLabel={goal.isCumulative ? t('Thêm ({unit})', { unit: goal.unit ?? '' }) : t('Giá trị ({unit})', { unit: goal.unit ?? '' })}
+            placeholder={goal.isCumulative ? t('+ {unit}', { unit: goal.unit ?? '' }) : (goal.unit ?? '')}
+            value={value}
+            onChangeText={setValue}
+            style={{ width: 96 }}
+          />
+        )}
+      </Row>
+      <Input maxLength={1000} accessibilityLabel={t('Ghi chú')} placeholder={t('Hôm nay bạn đã làm gì? (không bắt buộc)')} value={note} onChangeText={setNote} />
+      <Button small title={checkInOn(goal, date) ? t('Cập nhật') : t('Check-in')} disabled={!valid} busy={check.isPending} onPress={save} />
+      {check.isError && <ErrorText>{t('Không lưu được, vui lòng thử lại.')}</ErrorText>}
+    </View>
   )
 }
 

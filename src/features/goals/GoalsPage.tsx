@@ -7,7 +7,7 @@ import { useColors } from '../../ui/theme'
 import type { GoalDto, GoalPeriod, GoalStatus } from './api'
 import { GoalFormDialog, type GoalFormMode } from './GoalFormDialog'
 import { activeByUrgency, daysLeft, nextStep, PERIODS, progressOf, useGoals, useUpdateStep } from './queries'
-import { DueBadge, PERIOD_COLOR, ProgressRing } from './widgets'
+import { CheckInButton, DueBadge, GoalBadges, goalMeasure, PERIOD_COLOR, ProgressRing } from './widgets'
 
 const QUOTES: Key[] = [
   'Mỗi bước nhỏ hôm nay là một bước gần hơn tới đích.',
@@ -140,13 +140,16 @@ function FocusHero({ goal }: { goal: GoalDto }) {
           <Text accessibilityRole="link" onPress={() => router.push(`/goals/${goal.id}`)} style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>
             {goal.title}
           </Text>
+          {goal.why && <Text style={{ color: '#fff', fontStyle: 'italic', opacity: 0.95 }}>💡 {goal.why}</Text>}
         </View>
         <View style={{ alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 14, padding: 10, minWidth: 76 }}>
           <Text style={{ color: '#fff', fontSize: 30, fontWeight: '800' }}>{Math.abs(days)}</Text>
           <Text style={{ color: '#fff', fontSize: 11, textAlign: 'center' }}>{days < 0 ? t('ngày quá hạn') : days === 0 ? t('hạn chót hôm nay') : t('ngày còn lại')}</Text>
         </View>
       </Row>
-      {step ? (
+      <GoalBadges goal={goal} />
+      <CheckInButton goal={goal} color={color} light />
+      {goal.type !== 'Milestone' ? null : step ? (
         <Row style={{ flexWrap: 'wrap' }}>
           <Text style={{ color: '#fff' }}>{t('Việc cần làm tiếp:')}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', flexShrink: 1 }}>{step.title}</Text>
@@ -169,7 +172,7 @@ function FocusHero({ goal }: { goal: GoalDto }) {
 function GoalCard({ goal }: { goal: GoalDto }) {
   const c = useColors()
   const step = nextStep(goal)
-  const done = goal.steps.filter((s) => s.isDone).length
+  const measure = goalMeasure(goal)
   const period = PERIODS.find((p) => p.value === goal.period)!
   const color = PERIOD_COLOR[goal.period]
   return (
@@ -198,9 +201,10 @@ function GoalCard({ goal }: { goal: GoalDto }) {
         <ProgressRing percent={progressOf(goal)} size={56} color={color} />
         <View style={{ flex: 1 }}>
           <Txt style={{ fontSize: 16, fontWeight: '700' }}>{goal.title}</Txt>
-          {goal.steps.length > 0 && <Muted style={{ fontSize: 12 }}>{t('{done}/{total} chặng', { done, total: goal.steps.length })}</Muted>}
+          {measure && <Muted style={{ fontSize: 12 }}>{measure}</Muted>}
         </View>
       </Row>
+      <GoalBadges goal={goal} />
       {goal.status === 'Active' && step && (
         <View style={{ backgroundColor: color + '17', borderRadius: 8, padding: 8 }}>
           <Txt style={{ fontSize: 14 }}>
@@ -212,6 +216,7 @@ function GoalCard({ goal }: { goal: GoalDto }) {
       {goal.reminderTime && goal.status === 'Active' && (
         <Muted style={{ fontSize: 12 }}>🔔 {t('Nhắc lúc {time} mỗi ngày', { time: goal.reminderTime.slice(0, 5) })}</Muted>
       )}
+      <CheckInButton goal={goal} color={color} />
     </Pressable>
   )
 }
