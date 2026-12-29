@@ -51,9 +51,10 @@ export function buildDashboard(month: string, expenses: TransactionDto[], budget
   const byCat = new Map<string, CategorySpend>()
   for (const x of expenses) {
     daily[Number(x.date.slice(8, 10)) - 1] += x.amount
-    const c = byCat.get(x.categoryId) ?? { id: x.categoryId, name: x.categoryName, color: x.categoryColor, spent: 0, limit: null, status: 'none' }
+    const id = x.categoryId! // only card payments have none, and these are expenses
+    const c = byCat.get(id) ?? { id, name: x.categoryName, color: x.categoryColor, spent: 0, limit: null, status: 'none' }
     c.spent += x.amount
-    byCat.set(x.categoryId, c)
+    byCat.set(id, c)
   }
   if (budget?.exists) {
     for (const l of budget.categories) {

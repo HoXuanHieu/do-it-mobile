@@ -12,7 +12,7 @@ import { DateInput } from '../../ui/DatePicker'
 import { usePreferences } from '../account/queries'
 import { JARS, type CategoryDto, type Jar, type TransactionDto, type TransactionType } from './api'
 import { AmountInput } from './components'
-import { useCategories, useDeleteTransaction, useSaveTransaction } from './queries'
+import { useCards, useCategories, useDeleteTransaction, useSaveTransaction } from './queries'
 
 export type TransactionDialogMode =
   | { kind: 'create'; type: TransactionType; date?: string }
@@ -29,6 +29,7 @@ function makeSchema(currency: string, jarMode: boolean) {
       categoryId: z.string().min(1, 'Chọn danh mục'),
       date: z.string().min(1, 'Chọn ngày'),
       jar: z.string(),
+      cardId: z.string(), // '' = main account
       description: z.string().max(500, 'Tối đa 500 ký tự'),
       note: z.string().max(2000, 'Tối đa 2000 ký tự'),
     })
@@ -44,6 +45,7 @@ function makeSchema(currency: string, jarMode: boolean) {
 type FormValues = z.infer<ReturnType<typeof makeSchema>>
 
 export function TransactionDialog({ mode, currency, jarMode, onClose }: { mode: TransactionDialogMode | null; currency: string; jarMode: boolean; onClose: () => void }) {
+  if (mode?.kind === 'edit' && mode.tx.type === 'CardPayment') return <DeletePaymentDialog id={mode.tx.id} onClose={onClose} />
   const title = mode?.kind === 'edit' ? t('Sửa giao dịch') : mode?.type === 'Income' ? t('Thêm khoản thu') : t('Thêm khoản chi')
   return (
     <Sheet open={!!mode} title={title} onClose={onClose}>
@@ -60,8 +62,24 @@ export function TransactionDialog({ mode, currency, jarMode, onClose }: { mode: 
   )
 }
 
+/** A card payment has nothing to edit: undo it, then pay again from the cards tab. */
+function DeletePaymentDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const remove = useDeleteTransaction()
+  return (
+    <ConfirmDialog
+      open
+      title={t('Xóa khoản thanh toán thẻ?')}
+      message={t('Số tiền này sẽ được cộng lại vào dư nợ của thẻ.')}
+      busy={remove.isPending}
+      onCancel={onClose}
+      onConfirm={() => remove.mutate(id, { onSuccess: onClose })}
+    />
+  )
+}
+
 function TransactionForm({ mode, currency, jarMode, onClose }: { mode: TransactionDialogMode; currency: string; jarMode: boolean; onClose: () => void }) {
   const { data: categories = [] } = useCategories(true)
+  const { data: cards = [] } = useCards()
   const dateFormat = usePreferences().data?.dateFormat
   const save = useSaveTransaction()
   const remove = useDeleteTransaction()
@@ -72,15 +90,16 @@ function TransactionForm({ mode, currency, jarMode, onClose }: { mode: Transacti
   const initial: FormValues =
     mode.kind === 'edit'
       ? {
-          type: mode.tx.type,
+          type: mode.tx.type as TransactionType, // card payments never reach this form
           amount: formatAmountInput(mode.tx.amount, currency),
-          categoryId: mode.tx.categoryId,
+          categoryId: mode.tx.categoryId ?? '',
           date: mode.tx.date,
           jar: mode.tx.jar ?? '',
+          cardId: mode.tx.cardId ?? '',
           description: mode.tx.description ?? '',
           note: mode.tx.note ?? '',
         }
-      : { type: mode.type, amount: '', categoryId: '', date: mode.date ?? todayKey, jar: '', description: '', note: '' }
+      : { type: mode.type, amount: '', categoryId: '', date: mode.date ?? todayKey, jar: '', cardId: cards.find((c) => c.isLastUsed && !c.isArchived)?.id ?? '', description: '', note: '' }
 
   const { handleSubmit, setError, setValue, control, formState } = useForm<FormValues>({
     resolver: zodResolver(makeSchema(currency, jarMode)),
@@ -91,6 +110,8 @@ function TransactionForm({ mode, currency, jarMode, onClose }: { mode: Transacti
   const currentCategory = mode.kind === 'edit' ? mode.tx.categoryId : null
   // Archived categories are hidden, except the one an edited transaction already uses.
   const options = categories.filter((c: CategoryDto) => c.type === type && (!c.isArchived || c.id === currentCategory))
+  const currentCard = mode.kind === 'edit' ? mode.tx.cardId : null
+  const cardOptions = cards.filter((c) => !c.isArchived || c.id === currentCard)
 
   const onSubmit = handleSubmit(async (v) => {
     setFormError('')
@@ -104,6 +125,7 @@ function TransactionForm({ mode, currency, jarMode, onClose }: { mode: Transacti
           date: v.date,
           // Sent even outside jar mode so editing there keeps the jar already assigned.
           jar: v.type === 'Expense' ? (v.jar as Jar) || null : null,
+          cardId: v.type === 'Expense' ? v.cardId || null : null,
           description: v.description.trim() || null,
           note: v.note.trim() || null,
         },
@@ -157,6 +179,22 @@ function TransactionForm({ mode, currency, jarMode, onClose }: { mode: Transacti
           <Input maxLength={500} placeholder={t('VD: Ăn trưa, Grab…')} value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} />
         )} />
       </Field>
+      {type === 'Expense' && (
+        <Field label={t('Nguồn tiền')} error={errors.cardId?.message}>
+          <Controller control={control} name="cardId" render={({ field }) => (
+            <Select
+              label={t('Nguồn tiền')}
+              value={field.value}
+              onChange={field.onChange}
+              invalid={!!errors.cardId}
+              options={[
+                { value: '', label: t('Tài khoản chính') },
+                ...cardOptions.map((c) => ({ value: c.id, label: c.name + (c.isArchived ? ` (${t('đã lưu trữ')})` : '') })),
+              ]}
+            />
+          )} />
+        </Field>
+      )}
       {jarMode && type === 'Expense' && (
         <Field label={t('Hũ')} error={errors.jar?.message}>
           <Controller control={control} name="jar" render={({ field }) => (
