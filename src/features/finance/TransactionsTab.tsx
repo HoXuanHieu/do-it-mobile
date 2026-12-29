@@ -8,10 +8,10 @@ import { useColors } from '../../ui/theme'
 import { usePreferences } from '../account/queries'
 import { JARS, type TransactionDto, type TransactionType } from './api'
 import { CatBadge, MonthSwitcher, Stat } from './components'
-import { monthRange, useCategories, useSummary, useTransactions } from './queries'
+import { monthRange, useCards, useCategories, useSummary, useTransactions } from './queries'
 import { TransactionDialog, type TransactionDialogMode } from './TransactionDialog'
 
-const PAGE_SIZE = 30
+export const PAGE_SIZE = 30
 
 function useDebounced<T>(value: T, ms: number) {
   const [v, setV] = useState(value)
@@ -24,10 +24,8 @@ function useDebounced<T>(value: T, ms: number) {
 
 /** FR-FI-001..006, 008: monthly transaction history with summary, filters and search. */
 export function TransactionsTab({ month, jarMode, onMonthChange }: { month: string; jarMode: boolean; onMonthChange: (m: string) => void }) {
-  const c = useColors()
   const prefs = usePreferences().data
   const currency = prefs?.currency ?? 'VND'
-  const dateFormat = prefs?.dateFormat
   const { from, to } = monthRange(month)
 
   const [type, setType] = useState<TransactionType | ''>('')
@@ -51,6 +49,7 @@ export function TransactionsTab({ month, jarMode, onMonthChange }: { month: stri
   }
 
   const { data: categories = [] } = useCategories(true)
+  useCards() // loaded before the dialog opens, so it can preselect the last used card
   const summary = useSummary(from, to)
   const list = useTransactions({
     from, to, type: type || undefined, categoryId: categoryId || undefined, q: q || undefined,
@@ -58,8 +57,6 @@ export function TransactionsTab({ month, jarMode, onMonthChange }: { month: stri
   })
 
   const items = list.data?.items ?? []
-  const totalPages = list.data ? Math.max(1, Math.ceil(list.data.totalCount / PAGE_SIZE)) : 1
-  const groups = groupByDate(items)
   const filtered = !!(type || categoryId || q || min || max)
   const s = summary.data
 
@@ -132,55 +129,73 @@ export function TransactionsTab({ month, jarMode, onMonthChange }: { month: stri
             {!filtered && <Button title={t('Ghi khoản chi đầu tiên')} onPress={() => setDialog({ kind: 'create', type: 'Expense' })} />}
           </View>
         )}
-        {groups.map(([date, txs], gi) => {
-          const d = parseDateKey(date)!
-          const dayNet = txs.reduce((sum, x) => sum + (x.type === 'Income' ? x.amount : -x.amount), 0)
-          const day = `${weekdayName(d, 'long')}, ${formatDate(d, dateFormat)}`
-          return (
-            <View key={date} style={{ borderTopWidth: gi ? 1 : 0, borderColor: c.border }}>
-              <RowBetween style={{ backgroundColor: c.bg, paddingHorizontal: 16, paddingVertical: 8 }}>
-                <Muted style={{ fontSize: 13, fontWeight: '600' }}>{day.charAt(0).toUpperCase() + day.slice(1)}</Muted>
-                <Txt style={{ fontSize: 13, fontWeight: '600', color: dayNet >= 0 ? c.income : c.expense }}>
-                  {formatMoney(dayNet, txs[0].currencyCode, { signed: true })}
-                </Txt>
-              </RowBetween>
-              {txs.map((x) => {
-                const sub = [
-                  x.description && tx(x.categoryName),
-                  jarMode && x.type === 'Expense' && (x.jar ? tr('Hũ {name}', { name: tr(JARS[x.jar].label) }) : tr('Chưa xếp hũ')),
-                  x.note,
-                ].filter(Boolean).join(' · ')
-                return (
-                  <Pressable key={x.id} accessibilityRole="button" onPress={() => setDialog({ kind: 'edit', tx: x })}
-                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, opacity: pressed ? 0.7 : 1 })}>
-                    <CatBadge name={tx(x.categoryName)} color={x.categoryColor} />
-                    <View style={{ flex: 1 }}>
-                      <Txt style={{ fontWeight: '600' }} numberOfLines={1}>{x.description || tx(x.categoryName)}</Txt>
-                      {sub ? <Muted style={{ fontSize: 12 }} numberOfLines={1}>{sub}</Muted> : null}
-                    </View>
-                    <Txt style={{ fontWeight: '600', color: x.type === 'Income' ? c.income : c.expense }}>
-                      {formatMoney(x.type === 'Income' ? x.amount : -x.amount, x.currencyCode, { signed: true })}
-                    </Txt>
-                  </Pressable>
-                )
-              })}
-            </View>
-          )
-        })}
+        <TransactionGroups items={items} jarMode={jarMode} onOpen={(x) => setDialog({ kind: 'edit', tx: x })} />
       </Card>
 
-      {totalPages > 1 && (
-        <RowBetween>
-          <Button small variant="ghost" title={t('← Trước')} disabled={page <= 1} onPress={() => setPage((p) => p - 1)} />
-          <Muted style={{ flex: 1, textAlign: 'center', fontSize: 12 }}>
-            {t('Trang {page}/{pages} · {count} giao dịch', { page, pages: totalPages, count: list.data?.totalCount ?? 0 })}
-          </Muted>
-          <Button small variant="ghost" title={t('Sau →')} disabled={page >= totalPages} onPress={() => setPage((p) => p + 1)} />
-        </RowBetween>
-      )}
+      <Pager page={page} total={list.data?.totalCount ?? 0} onChange={setPage} />
 
       <TransactionDialog mode={dialog} currency={currency} jarMode={jarMode} onClose={() => setDialog(null)} />
     </>
+  )
+}
+
+/** Transactions grouped by day; a row opens its transaction. */
+export function TransactionGroups({ items, jarMode, onOpen }: { items: TransactionDto[]; jarMode: boolean; onOpen: (x: TransactionDto) => void }) {
+  const c = useColors()
+  const dateFormat = usePreferences().data?.dateFormat
+  return (
+    <>
+      {groupByDate(items).map(([date, txs], gi) => {
+        const d = parseDateKey(date)!
+        const dayNet = txs.reduce((sum, x) => sum + (x.type === 'Income' ? x.amount : x.type === 'Expense' ? -x.amount : 0), 0)
+        const day = `${weekdayName(d, 'long')}, ${formatDate(d, dateFormat)}`
+        return (
+          <View key={date} style={{ borderTopWidth: gi ? 1 : 0, borderColor: c.border }}>
+            <RowBetween style={{ backgroundColor: c.bg, paddingHorizontal: 16, paddingVertical: 8 }}>
+              <Muted style={{ fontSize: 13, fontWeight: '600' }}>{day.charAt(0).toUpperCase() + day.slice(1)}</Muted>
+              <Txt style={{ fontSize: 13, fontWeight: '600', color: dayNet >= 0 ? c.income : c.expense }}>
+                {formatMoney(dayNet, txs[0].currencyCode, { signed: true })}
+              </Txt>
+            </RowBetween>
+            {txs.map((x) => {
+              const sub = [
+                x.description && tx(x.categoryName),
+                x.type === 'CardPayment' ? tr('Không tính vào tổng chi') : x.cardName,
+                jarMode && x.type === 'Expense' && (x.jar ? tr('Hũ {name}', { name: tr(JARS[x.jar].label) }) : tr('Chưa xếp hũ')),
+                x.note,
+              ].filter(Boolean).join(' · ')
+              return (
+                <Pressable key={x.id} accessibilityRole="button" onPress={() => onOpen(x)}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, opacity: pressed ? 0.7 : 1 })}>
+                  <CatBadge name={tx(x.categoryName)} color={x.categoryColor} />
+                  <View style={{ flex: 1 }}>
+                    <Txt style={{ fontWeight: '600' }} numberOfLines={1}>{x.type === 'CardPayment' ? tr('Thanh toán thẻ {name}', { name: x.cardName ?? '' }) : x.description || tx(x.categoryName)}</Txt>
+                    {sub ? <Muted style={{ fontSize: 12 }} numberOfLines={1}>{sub}</Muted> : null}
+                  </View>
+                  <Txt style={{ fontWeight: '600', color: x.type === 'Income' ? c.income : x.type === 'Expense' ? c.expense : c.muted }}>
+                    {formatMoney(x.type === 'Expense' ? -x.amount : x.amount, x.currencyCode, { signed: x.type !== 'CardPayment' })}
+                  </Txt>
+                </Pressable>
+              )
+            })}
+          </View>
+        )
+      })}
+    </>
+  )
+}
+
+export function Pager({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
+  const totalPages = Math.ceil(total / PAGE_SIZE)
+  if (totalPages <= 1) return null
+  return (
+    <RowBetween>
+      <Button small variant="ghost" title={t('← Trước')} disabled={page <= 1} onPress={() => onChange(page - 1)} />
+      <Muted style={{ flex: 1, textAlign: 'center', fontSize: 12 }}>
+        {t('Trang {page}/{pages} · {count} giao dịch', { page, pages: totalPages, count: total })}
+      </Muted>
+      <Button small variant="ghost" title={t('Sau →')} disabled={page >= totalPages} onPress={() => onChange(page + 1)} />
+    </RowBetween>
   )
 }
 

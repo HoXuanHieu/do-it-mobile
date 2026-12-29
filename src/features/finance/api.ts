@@ -35,13 +35,34 @@ export interface CategoryDto {
   isArchived: boolean
 }
 
+export interface CardDto {
+  id: string
+  name: string
+  /** Card expenses not paid off yet, in the preferred currency. */
+  outstanding: number
+  isArchived: boolean
+  /** Owed before the card was added, in currencyCode. */
+  openingBalance: number
+  currencyCode: string
+  statementDay: number | null // 1-31
+  /** The most recently entered expense was paid with this card. */
+  isLastUsed: boolean
+}
+
+export interface CardInput {
+  name: string
+  openingBalance: number
+  statementDay: number | null
+}
+
 export interface TransactionDto {
   id: string
-  type: TransactionType
+  /** CardPayment: paying off a card, never counted as an expense. */
+  type: TransactionType | 'CardPayment'
   amount: number
   currencyCode: string
   date: string // YYYY-MM-DD
-  categoryId: string
+  categoryId: string | null // null only for CardPayment
   categoryName: string
   categoryColor: string
   description: string | null
@@ -49,6 +70,8 @@ export interface TransactionDto {
   createdAt: string
   updatedAt: string
   jar: Jar | null
+  cardId: string | null // null = main account
+  cardName: string | null
 }
 
 export interface TransactionInput {
@@ -59,6 +82,7 @@ export interface TransactionInput {
   description: string | null
   note: string | null
   jar: Jar | null
+  cardId: string | null
 }
 
 export interface TransactionFilters {
@@ -66,6 +90,7 @@ export interface TransactionFilters {
   to?: string
   type?: TransactionType
   categoryId?: string
+  cardId?: string
   minAmount?: number
   maxAmount?: number
   q?: string
@@ -140,6 +165,13 @@ export const financeApi = {
   saveBudget: (month: string, body: BudgetInput) => api<BudgetOverviewDto>(`/finance/budgets/${month}`, { method: 'PUT', json: body }),
   deleteBudget: (month: string) => api<void>(`/finance/budgets/${month}`, { method: 'DELETE' }),
   copyBudget: (month: string) => api<BudgetOverviewDto>(`/finance/budgets/${month}/copy-from-previous`, { method: 'POST' }),
+
+  cards: () => api<CardDto[]>('/finance/cards'),
+  createCard: (body: CardInput) => api<void>('/finance/cards', { method: 'POST', json: body }),
+  updateCard: (id: string, body: CardInput) => api<void>(`/finance/cards/${id}`, { method: 'PUT', json: body }),
+  deleteCard: (id: string) => api<void>(`/finance/cards/${id}`, { method: 'DELETE' }),
+  payCard: (id: string, body: { amount: number; date: string }) =>
+    api<TransactionDto>(`/finance/cards/${id}/payments`, { method: 'POST', json: body }),
 
   jars: (month: string) => api<JarOverviewDto>(`/finance/jars/${month}`),
   setJarMode: (enabled: boolean) => api<void>('/finance/jars/mode', { method: 'PUT', json: { enabled } }),

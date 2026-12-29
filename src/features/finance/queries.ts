@@ -1,6 +1,6 @@
 import { locale, t } from '../../i18n'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { financeApi, type BudgetInput, type TransactionFilters, type TransactionInput } from './api'
+import { financeApi, type BudgetInput, type CardInput, type TransactionFilters, type TransactionInput } from './api'
 import { toDateKey } from '../../lib/dates'
 import { notificationKeys } from '../notifications/queries'
 
@@ -10,6 +10,7 @@ export const financeKeys = {
   transactions: (f: TransactionFilters) => ['finance', 'transactions', f] as const,
   summary: (from: string, to: string) => ['finance', 'summary', from, to] as const,
   budget: (month: string) => ['finance', 'budget', month] as const,
+  cards: ['finance', 'cards'] as const,
   jars: (month: string) => ['finance', 'jars', month] as const,
   expenses: (month: string) => ['finance', 'expenses', month] as const,
 }
@@ -53,6 +54,8 @@ export const useSummary = (from: string, to: string) =>
 export const useBudget = (month: string) =>
   useQuery({ queryKey: financeKeys.budget(month), queryFn: () => financeApi.budget(month), placeholderData: keepPreviousData })
 
+export const useCards = () => useQuery({ queryKey: financeKeys.cards, queryFn: financeApi.cards })
+
 export const useJars = (month: string) =>
   useQuery({ queryKey: financeKeys.jars(month), queryFn: () => financeApi.jars(month), placeholderData: keepPreviousData })
 
@@ -85,6 +88,12 @@ export const useSaveCategory = () =>
 
 export const useDeleteCategory = () => useFinanceMutation((id: string) => financeApi.deleteCategory(id))
 export const useRestoreCategory = () => useFinanceMutation((id: string) => financeApi.restoreCategory(id))
+
+export const useSaveCard = () =>
+  useFinanceMutation(({ id, body }: { id?: string; body: CardInput }) => (id ? financeApi.updateCard(id, body) : financeApi.createCard(body)))
+export const useDeleteCard = () => useFinanceMutation((id: string) => financeApi.deleteCard(id))
+export const usePayCard = () =>
+  useFinanceMutation(({ id, ...body }: { id: string; amount: number; date: string }) => financeApi.payCard(id, body))
 
 export const useSaveBudget = () =>
   useFinanceMutation(({ month, body }: { month: string; body: BudgetInput }) => financeApi.saveBudget(month, body))
