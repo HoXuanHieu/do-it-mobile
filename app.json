@@ -31,6 +31,12 @@
     "scheme": "doit",
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "5f130019-79c3-43ea-a1c4-7f36a43646cf"
+      }
+    },
+    "owner": "hxhieu123"
   }
 }
