@@ -265,6 +265,7 @@
   "Khoản chi bằng thẻ đã được tính vào tổng chi lúc mua, nên thanh toán thẻ không bị trừ thêm lần nữa.": "Card expenses already counted when you made them, so paying the card is not counted as spending again.",
   "Xóa thẻ?": "Delete card?",
   "“{name}” sẽ không còn chọn được cho khoản chi mới. Lịch sử giao dịch vẫn được giữ.": "“{name}” can no longer be picked for new expenses. Its transaction history is kept.",
+  "Thẻ vẫn còn dư nợ (có thể ở loại tiền tệ khác). Hãy thanh toán hết trước khi xóa.": "This card still has a balance (possibly in another currency). Pay it off before deleting it.",
   "Nguồn tiền": "Paid from",
   "Tài khoản chính": "Main account",
   "Không tính vào tổng chi": "Not counted as spending",

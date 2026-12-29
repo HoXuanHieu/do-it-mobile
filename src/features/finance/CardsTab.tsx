@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { t } from '../../i18n'
+import { ApiError } from '../../lib/api'
 import { toDateKey } from '../../lib/dates'
 import { applyServerErrors } from '../../lib/forms'
 import { formatAmountInput, formatMoney, parseAmount } from '../../lib/money'
@@ -69,9 +70,11 @@ export function CardsTab({ jarMode }: { jarMode: boolean }) {
       <ConfirmDialog
         open={!!deleting}
         title={t('Xóa thẻ?')}
-        message={t('“{name}” sẽ không còn chọn được cho khoản chi mới. Lịch sử giao dịch vẫn được giữ.', { name: deleting?.name ?? '' })}
+        message={remove.error
+          ? <ErrorText>{remove.error instanceof ApiError && remove.error.status === 409 ? t('Thẻ vẫn còn dư nợ (có thể ở loại tiền tệ khác). Hãy thanh toán hết trước khi xóa.') : applyServerErrors(remove.error)}</ErrorText>
+          : t('“{name}” sẽ không còn chọn được cho khoản chi mới. Lịch sử giao dịch vẫn được giữ.', { name: deleting?.name ?? '' })}
         busy={remove.isPending}
-        onCancel={() => setDeleting(null)}
+        onCancel={() => { remove.reset(); setDeleting(null) }}
         onConfirm={() => remove.mutate(deleting!.id, { onSuccess: () => setDeleting(null) })}
       />
     </>
